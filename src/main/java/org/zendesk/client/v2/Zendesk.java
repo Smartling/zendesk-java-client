@@ -26,6 +26,7 @@ import org.zendesk.client.v2.model.dynamic.DynamicContentItem;
 import org.zendesk.client.v2.model.dynamic.DynamicContentItemVariant;
 import org.zendesk.client.v2.model.hc.Article;
 import org.zendesk.client.v2.model.hc.ArticleAttachments;
+import org.zendesk.client.v2.model.hc.ArticleSearchParams;
 import org.zendesk.client.v2.model.hc.Category;
 import org.zendesk.client.v2.model.hc.Locales;
 import org.zendesk.client.v2.model.hc.PermissionGroup;
@@ -545,6 +546,52 @@ public class Zendesk implements Closeable {
     public Iterable<Article> getArticlesFromAllLabels(List<String> labels) {
         return new PagedIterable<>(tmpl("/help_center/en-us/articles.json{?label_names}").set("label_names", labels),
               handleList(Article.class, "articles"));
+    }
+
+    public Iterable<Article> searchArticles(ArticleSearchParams params) {
+        TemplateUri tmpl = tmpl("/help_center/articles/search.json{?query,category,section,label_names,created_after,created_before,updated_after,updated_before,locale,page,per_page,sort_by,sort_order}");
+
+        if (params.getQuery() != null) {
+            tmpl.set("query", params.getQuery());
+        }
+        if (params.getCategoryId() != null) {
+            tmpl.set("category", params.getCategoryId());
+        }
+        if (params.getSectionId() != null) {
+            tmpl.set("section", params.getSectionId());
+        }
+        if (params.getLabelNames() != null && !params.getLabelNames().isEmpty()) {
+            tmpl.set("label_names", String.join(",", params.getLabelNames()));
+        }
+        if (params.getCreatedAfter() != null) {
+            tmpl.set("created_after", params.getCreatedAfter().toString());
+        }
+        if (params.getCreatedBefore() != null) {
+            tmpl.set("created_before", params.getCreatedBefore().toString());
+        }
+        if (params.getUpdatedAfter() != null) {
+            tmpl.set("updated_after", params.getUpdatedAfter().toString());
+        }
+        if (params.getUpdatedBefore() != null) {
+            tmpl.set("updated_before", params.getUpdatedBefore().toString());
+        }
+        if (params.getLocale() != null) {
+            tmpl.set("locale", params.getLocale());
+        }
+        if (params.getPage() > 0) {
+            tmpl.set("page", params.getPage());
+        }
+        if (params.getPerPage() > 0) {
+            tmpl.set("per_page", params.getPerPage());
+        }
+        if (params.getSorting() != null) {
+            tmpl.set("sort_by", params.getSorting().getSortBy());
+            if (params.getSorting().getSortOrder() != null) {
+                tmpl.set("sort_order", params.getSorting().getSortOrder().getQueryParameter());
+            }
+        }
+
+        return complete(submit(req("GET", tmpl), handleList(Article.class, "results")));
     }
 
     public List<ArticleAttachments> getAttachmentsFromArticle(Long articleID) {
