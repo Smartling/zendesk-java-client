@@ -51,6 +51,8 @@ import java.io.Closeable;
 import java.io.File;
 import java.io.IOException;
 import java.io.UnsupportedEncodingException;
+import java.net.URI;
+import java.net.URISyntaxException;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
@@ -3462,6 +3464,30 @@ public class Zendesk implements Closeable {
     // Helper classes
     //////////////////////////////////////////////////////////////////////
 
+    /**
+     * Whether {@code candidate} has the scheme, host and port of {@code base} and no user info. Scheme and host are
+     * compared without regard to case, and a default port equals the explicit one.
+     */
+    static boolean isSameOrigin(String base, String candidate) {
+        try {
+            URI baseUri = new URI(base);
+            URI next = new URI(candidate);
+            return next.getRawUserInfo() == null
+                    && next.getScheme() != null && next.getScheme().equalsIgnoreCase(baseUri.getScheme())
+                    && next.getHost() != null && next.getHost().equalsIgnoreCase(baseUri.getHost())
+                    && effectivePort(next) == effectivePort(baseUri);
+        } catch (URISyntaxException | RuntimeException e) {
+            return false;
+        }
+    }
+
+    private static int effectivePort(URI uri) {
+        if (uri.getPort() != -1) {
+            return uri.getPort();
+        }
+        return "https".equalsIgnoreCase(uri.getScheme()) ? 443 : "http".equalsIgnoreCase(uri.getScheme()) ? 80 : -1;
+    }
+
     private class PagedIterable<T> implements Iterable<T> {
 
         private final Uri url;
@@ -3492,6 +3518,12 @@ public class Zendesk implements Closeable {
                     }
                     List<T> values = complete(submit(req("GET", nextPage), handler));
                     nextPage = handler.getNextPage();
+                    if (nextPage != null && !nextPage.equalsIgnoreCase("null") && !isSameOrigin(url.toString(), nextPage)) {
+                        // The URL comes from the response body and is requested with the same credentials, so it must
+                        // stay on the host of the request. Fail instead of ending the iteration, so a cut-short result
+                        // is not taken for a complete one. The URL is not put in the message.
+                        throw new ZendeskException("The next page URL is not on the host of the request");
+                    }
                     current = values.iterator();
                 }
                 return current.hasNext();
