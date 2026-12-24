@@ -51,6 +51,8 @@ import java.io.Closeable;
 import java.io.File;
 import java.io.IOException;
 import java.io.UnsupportedEncodingException;
+import java.net.URI;
+import java.net.URISyntaxException;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
@@ -3468,18 +3470,18 @@ public class Zendesk implements Closeable {
      */
     static boolean isSameOrigin(String base, String candidate) {
         try {
-            java.net.URI baseUri = new java.net.URI(base);
-            java.net.URI next = new java.net.URI(candidate);
+            URI baseUri = new URI(base);
+            URI next = new URI(candidate);
             return next.getRawUserInfo() == null
                     && next.getScheme() != null && next.getScheme().equalsIgnoreCase(baseUri.getScheme())
                     && next.getHost() != null && next.getHost().equalsIgnoreCase(baseUri.getHost())
                     && effectivePort(next) == effectivePort(baseUri);
-        } catch (java.net.URISyntaxException | RuntimeException e) {
+        } catch (URISyntaxException | RuntimeException e) {
             return false;
         }
     }
 
-    private static int effectivePort(java.net.URI uri) {
+    private static int effectivePort(URI uri) {
         if (uri.getPort() != -1) {
             return uri.getPort();
         }
